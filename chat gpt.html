@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SweetLock Diary</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600&family=Amiri&display=swap" rel="stylesheet">
+<style>
+:root{
+  --pink:#ffb6c1;--lavender:#e6e6fa;--mint:#b5ead7;
+  --text:#4a3c47;--card:#fff;--shadow:0 6px 15px rgba(0,0,0,0.1)
+}
+body{background:linear-gradient(120deg,#ffeaf4,#e6e6fa);font-family:'Quicksand',sans-serif;color:var(--text);overflow-y:scroll;min-height:100vh}
+#lockScreen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#ffd6e8,#fff);z-index:1000}
+#lockScreen input{max-width:250px;margin-bottom:10px;text-align:center}
+.app{display:none;flex-direction:column;max-width:900px;margin:40px auto;padding:20px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
+header h2{color:var(--pink);font-weight:700;text-shadow:1px 1px 5px rgba(255,182,193,0.5)}
+.btn-pink{background:var(--pink);color:#fff;border:none;border-radius:10px;padding:8px 15px;box-shadow:var(--shadow);transition:.2s}
+.btn-pink:hover{transform:scale(1.05);opacity:.9}
+textarea{width:100%;height:120px;border-radius:12px;padding:10px;border:1px solid #ddd}
+.entry{background:var(--card);border-radius:15px;padding:12px;box-shadow:var(--shadow);margin-bottom:15px;position:relative}
+.entry p{white-space:pre-wrap}
+.theme-btns button{border:none;border-radius:50%;width:25px;height:25px;margin:0 5px;cursor:pointer}
+.theme-pink{background:#ffe4ec}.theme-lavender{background:#e6e6fa}.theme-mint{background:#b5ead7}
+footer{text-align:center;margin-top:25px;color:#777;font-size:.9rem}
+.scroll-area{max-height:500px;overflow-y:auto;padding-right:5px}
+.edit-btn,.delete-btn{position:absolute;top:10px;border:none;background:none;cursor:pointer}
+.edit-btn{right:35px;color:#6a5acd}.delete-btn{right:10px;color:#ff6b81}
+video,img{max-width:100%;border-radius:10px;margin-top:5px}
+</style>
+</head>
+<body>
+
+<div id="lockScreen">
+  <h3><i class="fa-solid fa-lock"></i> Enter Password</h3>
+  <input type="password" id="unlockInput" class="form-control" placeholder="Enter password">
+  <button id="unlockBtn" class="btn btn-pink">Unlock</button>
+</div>
+
+<div class="app" id="app">
+  <header>
+    <h2><i class="fa-solid fa-heart"></i> SweetLock Diary</h2>
+    <div>
+      <button id="lockBtn" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-lock"></i></button>
+      <div class="theme-btns d-inline ms-2">
+        <button class="theme-pink" data-bg="linear-gradient(120deg,#ffeaf4,#e6e6fa)"></button>
+        <button class="theme-lavender" data-bg="linear-gradient(120deg,#e6e6fa,#fff0f6)"></button>
+        <button class="theme-mint" data-bg="linear-gradient(120deg,#b5ead7,#fff)"></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mb-3">
+    <textarea id="noteInput" placeholder="Write your feelings... 💌"></textarea>
+    <input type="file" id="fileInput" class="form-control form-control-sm my-2" accept="image/*,video/*">
+    <div class="d-flex gap-2 mb-2">
+      <button id="saveNote" class="btn btn-pink"><i class="fa-solid fa-plus"></i> Add Note</button>
+      <button id="emojiBtn" class="btn btn-outline-secondary btn-sm">😊 Emoji</button>
+      <button id="stickerBtn" class="btn btn-outline-secondary btn-sm">💖 Sticker</button>
+      <button id="recordBtn" class="btn btn-outline-secondary btn-sm">🎙️ Record</button>
+    </div>
+    <audio id="audioPlayer" controls style="display:none;width:100%;"></audio>
+  </div>
+
+  <div class="scroll-area" id="entries"></div>
+
+  <footer>Made with 💕 by Yassmina — Your private diary stays safe locally</footer>
+</div>
+
+<script>
+const lockScreen=document.getElementById('lockScreen');
+const app=document.getElementById('app');
+const unlockInput=document.getElementById('unlockInput');
+document.getElementById('unlockBtn').onclick=()=>{
+ if(unlockInput.value==="2010"){lockScreen.style.display="none";app.style.display="flex";loadEntries();}
+ else alert("Wrong password 💔");
+};
+document.getElementById('lockBtn').onclick=()=>{app.style.display="none";lockScreen.style.display="flex";unlockInput.value="";};
+
+document.querySelectorAll('.theme-btns button').forEach(btn=>{
+ btn.onclick=()=>document.body.style.background=btn.dataset.bg;
+});
+
+let entries=JSON.parse(localStorage.getItem('entries')||'[]');
+const container=document.getElementById('entries');
+
+function loadEntries(){
+ container.innerHTML='';
+ entries.forEach((e,i)=>renderEntry(e,i));
+}
+
+function renderEntry(e,i){
+ const div=document.createElement('div');
+ div.className='entry';
+ div.innerHTML=`<strong>${e.date}</strong><p>${e.text||''}</p>
+ ${e.img?`<img src="${e.img}">`:''}
+ ${e.video?`<video controls src="${e.video}"></video>`:''}
+ ${e.audio?`<audio controls src="${e.audio}"></audio>`:''}
+ <button class="edit-btn"><i class="fa-solid fa-pen"></i></button>
+ <button class="delete-btn"><i class="fa-solid fa-trash"></i></button>`;
+ div.querySelector('.delete-btn').onclick=()=>{entries.splice(i,1);save();loadEntries();};
+ div.querySelector('.edit-btn').onclick=()=>editEntry(i);
+ container.prepend(div);
+}
+
+function save(){localStorage.setItem('entries',JSON.stringify(entries));}
+
+document.getElementById('saveNote').onclick=()=>{
+ const text=document.getElementById('noteInput').value.trim();
+ const file=document.getElementById('fileInput').files[0];
+ if(!text && !file)return alert('Add something first 💌');
+ const newEntry={date:new Date().toLocaleString(),text};
+ if(file){
+  const reader=new FileReader();
+  reader.onload=()=>{
+   if(file.type.startsWith('image'))newEntry.img=reader.result;
+   if(file.type.startsWith('video'))newEntry.video=reader.result;
+   entries.push(newEntry);save();loadEntries();
+  };
+  reader.readAsDataURL(file);
+ }else{entries.push(newEntry);save();loadEntries();}
+ document.getElementById('noteInput').value='';document.getElementById('fileInput').value='';
+};
+
+function editEntry(i){
+ const e=entries[i];
+ const newText=prompt('Edit your note:',e.text);
+ if(newText!==null){
+   e.text=newText;
+   save();loadEntries();
+ }
+}
+
+// Emoji & Sticker
+document.getElementById('emojiBtn').onclick=()=>{
+ const emoji=prompt('Enter emoji:');
+ if(emoji)document.getElementById('noteInput').value+=emoji;
+};
+document.getElementById('stickerBtn').onclick=()=>{
+ const sticker=prompt('Enter sticker text:');
+ if(sticker)document.getElementById('noteInput').value+=' '+sticker+' 💕';
+};
+
+// Voice Recorder
+let recorder,chunks=[];
+const recordBtn=document.getElementById('recordBtn');
+recordBtn.onclick=async()=>{
+ if(recorder&&recorder.state==="recording"){recorder.stop();recordBtn.textContent="🎙️ Record";}
+ else{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  recorder=new MediaRecorder(stream);
+  recorder.start();chunks=[];
+  recordBtn.textContent="⏹️ Stop";
+  recorder.ondataavailable=e=>chunks.push(e.data);
+  recorder.onstop=()=>{
+   const blob=new Blob(chunks,{type:'audio/mpeg'});
+   const url=URL.createObjectURL(blob);
+   const entry={date:new Date().toLocaleString(),audio:url};
+   entries.push(entry);save();loadEntries();
+   recordBtn.textContent="🎙️ Record";
+  };
+ }
+};
+</script>
+</body>
+</html>
